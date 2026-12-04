@@ -228,6 +228,21 @@ parse_dbaas_k8s_option()
 				return 1
 			fi
 			_OPT_TMP_DBAAS_K8S_DOMAIN=$(cut_special_words "$1" | sed -e 's/%20/ /g' -e 's/%25/%/g')
+			#
+			# String must be "<namespace>.<k8sdomain>"
+			#
+			case "${_OPT_TMP_DBAAS_K8S_DOMAIN}" in
+				"" | .* | *. | *.*.* | *[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.:@=+-]*)
+					prn_err "${K2HR3CLI_DBAAS_K8S_COMMAND_OPT_DOMAIN_LONG} option value(${_OPT_TMP_DBAAS_K8S_DOMAIN}) is something wrong."
+					return 1
+					;;
+				*.*)
+					;;
+				*)
+					prn_err "${K2HR3CLI_DBAAS_K8S_COMMAND_OPT_DOMAIN_LONG} option value(${_OPT_TMP_DBAAS_K8S_DOMAIN}) is something wrong."
+					return 1
+					;;
+			esac
 
 		elif [ "${_OPTION_TMP}" = "${K2HR3CLI_DBAAS_K8S_COMMAND_OPT_K8SNAMESPACE_LONG}" ]; then
 			if [ -n "${_OPT_TMP_DBAAS_K8S_K8SNAMESPACE}" ]; then

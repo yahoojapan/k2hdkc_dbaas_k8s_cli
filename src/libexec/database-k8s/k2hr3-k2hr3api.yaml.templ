@@ -90,14 +90,18 @@ spec:
                 path: k2hr3-k2hdkc.ini.templ
               - key: k2hr3-api-wrap.sh
                 path: k2hr3-api-wrap.sh
-              - key: k2hr3-api-production.json
-                path: k2hr3-api-production.json
         - name: secret-k2hr3-ca
           secret:
             secretName: secret-k2hr3-ca
         - name: secret-k2hr3-certs
           secret:
             secretName: secret-k2hr3-certs
+        - name: secret-k2hr3-api-json
+          secret:
+            secretName: secret-k2hr3-api-json
+            items:
+              - key: k2hr3-api-production.json
+                path: k2hr3-api-production.json
       shareProcessNamespace: true
       initContainers:
         - name: init-%%K2HR3_API_NAMEBASE%%
@@ -166,6 +170,10 @@ spec:
               name: antpickax-var-run-volume
             - mountPath: %%CONFIGMAP_MOUNTPOINT%%
               name: configmap-k2hr3
+              readOnly: true
+            - mountPath: %%CONFIGMAP_MOUNTPOINT%%/k2hr3-api-production.json
+              name: secret-k2hr3-api-json
+              subPath: k2hr3-api-production.json
               readOnly: true
           command: ["/bin/sh"]
           args: ["%%CONFIGMAP_MOUNTPOINT%%/k2hr3-api-wrap.sh"]

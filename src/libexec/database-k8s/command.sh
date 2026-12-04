@@ -308,6 +308,14 @@ elif [ "${K2HR3CLI_SUBCOMMAND}" = "${K2HR3CLI_DBAAS_K8S_COMMAND_SUB_K2HDKC}" ]; 
 		prn_err "\"K2HDKC Cluster name\" is not specified. \"K2HDKC Cluster name\" is required for this command."
 		exit 1
 	fi
+	case "${K2HR3CLI_OPTION_NOPREFIX}" in
+		*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_:@=+-]*)
+			exit 1
+			;;
+		*)
+			;;
+	esac
+
 	K2HR3CLI_DBAAS_K8S_CLUSTER_NAME=${K2HR3CLI_OPTION_NOPREFIX}
 
 	# shellcheck disable=SC2086

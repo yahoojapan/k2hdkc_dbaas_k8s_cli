@@ -462,6 +462,24 @@ create_k2hr3_kustomization_yaml_file()
 		echo "    - ${K2HR3CLI_DBAAS_K8S_POD_NAME_PREFIX}${K2HR3CLI_DBAAS_K8S_R3APP_NAME}.${K2HR3CLI_DBAAS_K8S_SVC_NAME_PREFIX}${K2HR3CLI_DBAAS_K8S_R3APP_NAME}${K2HR3CLI_DBAAS_K8S_SERVER_KEY_SUFFIX}=${_DBAAS_K8S_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_CERTS_DIRNAME}/${K2HR3CLI_DBAAS_K8S_POD_NAME_PREFIX}${K2HR3CLI_DBAAS_K8S_R3APP_NAME}.${K2HR3CLI_DBAAS_K8S_SVC_NAME_PREFIX}${K2HR3CLI_DBAAS_K8S_R3APP_NAME}.${K2HR3CLI_DBAAS_K8S_K8SNAMESPACE}.${K2HR3CLI_DBAAS_K8S_K8SDOMAIN}${K2HR3CLI_DBAAS_K8S_SERVER_KEY_SUFFIX}"
 		echo "  type: Opaque"
 
+		# [NOTE]
+		# k2hr3-app-production.json contains an OIDC secret, so the file is treated as a Secret.
+		#
+		# shellcheck disable=SC2039
+		echo "- name: ${K2HR3CLI_DBAAS_K8S_R3APP_JSON}"
+		echo "  files:"
+		echo "    - ${K2HR3CLI_DBAAS_K8S_K2HR3_APP_PROD_JSON_FILE}=./${K2HR3CLI_DBAAS_K8S_K2HR3_APP_PROD_JSON_FILE}"
+		echo "  type: Opaque"
+
+		# [NOTE]
+		# k2hr3-api-production.json contains an userdata::passphrase, so the file is treated as a Secret.
+		#
+		# shellcheck disable=SC2039
+		echo "- name: ${K2HR3CLI_DBAAS_K8S_R3API_JSON}"
+		echo "  files:"
+		echo "    - ${K2HR3CLI_DBAAS_K8S_K2HR3_API_PROD_JSON_FILE}=./${K2HR3CLI_DBAAS_K8S_K2HR3_API_PROD_JSON_FILE}"
+		echo "  type: Opaque"
+
 		#
 		# End of Secret
 		#
@@ -1396,10 +1414,13 @@ get_k2hdkc_role_tokens()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" role token create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server" --expire "0" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}"); then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" role token create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server" --expire "0" --apiuri "${K2HR3CLI_API_URI}"); then
 
 		prn_err "Failed getting the K2HR3 Role Token for \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server\" for K2HDKC cluster."
 		return 1
+
 	elif [ -z "${_DBAAS_K8S_TMP_K2HDKC_TOKEN_RESULT}" ]; then
 		prn_err "Failed getting the K2HR3 Role Token for \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server\" for K2HDKC cluster."
 		return 1
@@ -1438,10 +1459,13 @@ get_k2hdkc_role_tokens()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" role token create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave" --expire "0" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}"); then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" role token create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave" --expire "0" --apiuri "${K2HR3CLI_API_URI}"); then
 
 		prn_err "Failed getting K2HR3 Role Token for \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave\" for K2HDKC cluster."
 		return 1
+
 	elif [ -z "${_DBAAS_K8S_TMP_K2HDKC_TOKEN_RESULT}" ]; then
 		prn_err "Failed getting K2HR3 Role Token for \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave\" for K2HDKC cluster."
 		return 1
@@ -1470,10 +1494,40 @@ get_k2hdkc_role_tokens()
 	prn_dbg "(get_k2hdkc_role_tokens) Succeed parsed the slave K2HR3 Role Token string(\"${K2HR3CLI_DBAAS_K8S_CLUSTER_SLV_TOKEN}\") from K2HR3 API result."
 
 	#
+	# Check output file
+	#
+	if [ -L "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME}" ] || { [ -e "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME}" ] && [ ! -f "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME}" ]; }; then
+		prn_err "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME} is not regular file."
+		return 1
+	fi
+	if [ -f "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME}" ]; then
+		rm -f "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME}"
+	fi
+	if [ -L "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME}" ] || { [ -e "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME}" ] && [ ! -f "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME}" ]; }; then
+		prn_err "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME} is not regular file."
+		return 1
+	fi
+	if [ -f "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME}" ]; then
+		rm -f "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME}"
+	fi
+
+	#
 	# Save Role Tokens to files
 	#
-	pecho -n "${K2HR3CLI_DBAAS_K8S_CLUSTER_SVR_TOKEN}" > "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME}"
-	pecho -n "${K2HR3CLI_DBAAS_K8S_CLUSTER_SLV_TOKEN}" > "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME}"
+	K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME_TMP=$(mktemp "/tmp/.${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME}_XXXXXXXX.tmp") || return 1
+	K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME_TMP=$(mktemp "/tmp/.${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME}_XXXXXXXX.tmp") || return 1
+
+	pecho -n "${K2HR3CLI_DBAAS_K8S_CLUSTER_SVR_TOKEN}" > "${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME_TMP}"
+	pecho -n "${K2HR3CLI_DBAAS_K8S_CLUSTER_SLV_TOKEN}" > "${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME_TMP}"
+
+	if [ ! -f "${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME_TMP}" ] || ! chmod 0600 "${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME_TMP}" || ! mv "${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME_TMP}" "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME}"; then
+		prn_err "Failed to create ${K2HR3CLI_DBAAS_K8S_SVR_TOKEN_FILENAME_TMP} file."
+		return 1
+	fi
+	if [ ! -f "${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME_TMP}" ] || ! chmod 0600 "${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME_TMP}" || ! mv "${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME_TMP}" "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME}"; then
+		prn_err "Failed to create ${K2HR3CLI_DBAAS_K8S_SLV_TOKEN_FILENAME_TMP} file."
+		return 1
+	fi
 
 	prn_dbg "(get_k2hdkc_role_tokens) Succeed creating the K2HR3 Role Token files for server/slave."
 
@@ -1597,7 +1651,9 @@ setup_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" resource create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" -type string --datafile "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_K2HDKC_INI_FILE}" --keys "${_DBAAS_K8S_TMP_K2HDKC_RES_MAIN_KEYS}" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" > /dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" resource create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" -type string --datafile "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}/${K2HR3CLI_DBAAS_K8S_K2HDKC_INI_FILE}" --keys "${_DBAAS_K8S_TMP_K2HDKC_RES_MAIN_KEYS}" --apiuri "${K2HR3CLI_API_URI}" > /dev/null; then
 
 		prn_err "Failed setup K2HR3 Resource \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}\" for K2HDKC cluster."
 		return 1
@@ -1627,7 +1683,9 @@ setup_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" resource create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server" --keys "${_DBAAS_K8S_TMP_K2HDKC_RES_SERVER_KEYS}" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" > /dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" resource create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server" --keys "${_DBAAS_K8S_TMP_K2HDKC_RES_SERVER_KEYS}" --apiuri "${K2HR3CLI_API_URI}" > /dev/null; then
 
 		prn_err "Failed setup K2HR3 Resource \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server\" for K2HDKC cluster."
 		return 1
@@ -1644,7 +1702,9 @@ setup_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" resource create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave" --keys "${_DBAAS_K8S_TMP_K2HDKC_RES_SLAVE_KEYS}" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" > /dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" resource create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave" --keys "${_DBAAS_K8S_TMP_K2HDKC_RES_SLAVE_KEYS}" --apiuri "${K2HR3CLI_API_URI}" > /dev/null; then
 
 		prn_err "Failed setup K2HR3 Resource \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave\" for K2HDKC cluster."
 		return 1
@@ -1669,7 +1729,9 @@ setup_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" policy create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" --effect 'allow' --action 'yrn:yahoo::::action:read' --resource "${_DBAAS_K8S_TMP_K2HDKC_POL_RESVAL}" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" >/dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" policy create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" --effect 'allow' --action 'yrn:yahoo::::action:read' --resource "${_DBAAS_K8S_TMP_K2HDKC_POL_RESVAL}" --apiuri "${K2HR3CLI_API_URI}" >/dev/null; then
 
 		prn_err "Failed setup K2HR3 Policy \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}\" for K2HDKC cluster."
 		return 1
@@ -1694,7 +1756,9 @@ setup_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" role create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" --policies "${_DBAAS_K8S_TMP_K2HDKC_ROLE_POLVAL}" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" >/dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" role create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" --policies "${_DBAAS_K8S_TMP_K2HDKC_ROLE_POLVAL}" --apiuri "${K2HR3CLI_API_URI}" >/dev/null; then
 
 		prn_err "Failed setup K2HR3 Role \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}\" for K2HDKC cluster."
 		return 1
@@ -1714,7 +1778,9 @@ setup_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" role create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" >/dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" role create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server" --apiuri "${K2HR3CLI_API_URI}" >/dev/null; then
 
 		prn_err "Failed setup K2HR3 Role \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server\" for K2HDKC cluster."
 		return 1
@@ -1731,7 +1797,9 @@ setup_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" role create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" >/dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" role create "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave" --apiuri "${K2HR3CLI_API_URI}" >/dev/null; then
 
 		prn_err "Failed setup K2HR3 Role \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave\" for K2HDKC cluster."
 		return 1
@@ -2261,7 +2329,7 @@ scale_k2hdkc_cluster()
 	#----------------------------------------------------------
 	# (2) Check certificates and create it if not existed
 	#----------------------------------------------------------
-	if [ "${K2HR3CLI_DBAAS_K8S_CLUSTER_SVR_CNT}" -ne "${_DBAAS_K8S_CLUSTER_TMP_SVR_CNT}" ]; then
+	if [ -z "${K2HR3CLI_DBAAS_K8S_CLUSTER_SVR_CNT}" ] || [ -z "${_DBAAS_K8S_CLUSTER_TMP_SVR_CNT}" ] || [ "${K2HR3CLI_DBAAS_K8S_CLUSTER_SVR_CNT}" -ne "${_DBAAS_K8S_CLUSTER_TMP_SVR_CNT}" ]; then
 		if ! check_dbaas_k2hdkc_certificates "server"; then
 			#
 			# Missing some certificate, thus create those
@@ -2273,7 +2341,7 @@ scale_k2hdkc_cluster()
 			prn_dbg "(scale_k2hdkc_cluster) Succeed creating the certificates for K2HDKC servers which were not existed."
 		fi
 	fi
-	if [ "${K2HR3CLI_DBAAS_K8S_CLUSTER_SLV_CNT}" -ne "${_DBAAS_K8S_CLUSTER_TMP_SLV_CNT}" ]; then
+	if [ -z "${K2HR3CLI_DBAAS_K8S_CLUSTER_SLV_CNT}" ] || [ -z "${_DBAAS_K8S_CLUSTER_TMP_SLV_CNT}" ] || [ "${K2HR3CLI_DBAAS_K8S_CLUSTER_SLV_CNT}" -ne "${_DBAAS_K8S_CLUSTER_TMP_SLV_CNT}" ]; then
 		if ! check_dbaas_k2hdkc_certificates "slave"; then
 			#
 			# Missing some certificate, thus create those
@@ -2532,7 +2600,7 @@ scale_k2hdkc_cluster()
 	#
 	# Scale servers
 	#
-	if [ "${K2HR3CLI_DBAAS_K8S_CLUSTER_SVR_CNT}" -ne "${_DBAAS_K8S_CLUSTER_TMP_SVR_CNT}" ]; then
+	if [ -z "${K2HR3CLI_DBAAS_K8S_CLUSTER_SVR_CNT}" ] || [ -z "${_DBAAS_K8S_CLUSTER_TMP_SVR_CNT}" ] || [ "${K2HR3CLI_DBAAS_K8S_CLUSTER_SVR_CNT}" -ne "${_DBAAS_K8S_CLUSTER_TMP_SVR_CNT}" ]; then
 		if ! "${KUBECTL_BIN}" scale statefulsets "${K2HR3CLI_DBAAS_K8S_CLUSTER_SVR_POD_NAME_PREFIX}${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" --replicas="${K2HR3CLI_DBAAS_K8S_CLUSTER_SVR_CNT}" >/dev/null 2>&1; then
 			prn_err "Failed scaling K2HDKC DBaaS Cluster Servers to ${K2HR3CLI_DBAAS_K8S_CLUSTER_SVR_CNT}."
 			return 1
@@ -2549,7 +2617,7 @@ scale_k2hdkc_cluster()
 	#
 	# Scale slaves
 	#
-	if [ "${K2HR3CLI_DBAAS_K8S_CLUSTER_SLV_CNT}" -ne "${_DBAAS_K8S_CLUSTER_TMP_SLV_CNT}" ]; then
+	if [ -z "${K2HR3CLI_DBAAS_K8S_CLUSTER_SLV_CNT}" ] || [ -z "${_DBAAS_K8S_CLUSTER_TMP_SLV_CNT}" ] || [ "${K2HR3CLI_DBAAS_K8S_CLUSTER_SLV_CNT}" -ne "${_DBAAS_K8S_CLUSTER_TMP_SLV_CNT}" ]; then
 		if ! "${KUBECTL_BIN}" scale statefulsets "${K2HR3CLI_DBAAS_K8S_CLUSTER_SLV_POD_NAME_PREFIX}${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" --replicas="${K2HR3CLI_DBAAS_K8S_CLUSTER_SLV_CNT}" >/dev/null 2>&1; then
 			prn_err "Failed scaling K2HDKC DBaaS Cluster Slaves to ${K2HR3CLI_DBAAS_K8S_CLUSTER_SLV_CNT}."
 			return 1
@@ -2640,7 +2708,9 @@ delete_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" role delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" >/dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" role delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server" --apiuri "${K2HR3CLI_API_URI}" >/dev/null; then
 
 		prn_err "Failed removed K2HDKC Role \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server\" for K2HDKC cluster."
 		return 1
@@ -2657,7 +2727,9 @@ delete_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" role delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" >/dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" role delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave" --apiuri "${K2HR3CLI_API_URI}" >/dev/null; then
 
 		prn_err "Failed removed K2HR3 Role \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave\" for K2HDKC cluster."
 		return 1
@@ -2679,7 +2751,9 @@ delete_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" role delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" >/dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" role delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" --apiuri "${K2HR3CLI_API_URI}" >/dev/null; then
 
 		prn_err "Failed removed K2HR3 Role \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}\" for K2HDKC cluster."
 		return 1
@@ -2701,7 +2775,9 @@ delete_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" policy delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" >/dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" policy delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" --apiuri "${K2HR3CLI_API_URI}" >/dev/null; then
 
 		prn_err "Failed removed K2HR3 Policy \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}\" for K2HDKC cluster."
 		return 1
@@ -2718,7 +2794,9 @@ delete_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" resource delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" > /dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" resource delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server" --apiuri "${K2HR3CLI_API_URI}" > /dev/null; then
 
 		prn_err "Failed removed K2HR3 Resource \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/server\" for K2HDKC cluster."
 		return 1
@@ -2735,7 +2813,9 @@ delete_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" resource delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" > /dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" resource delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave" --apiuri "${K2HR3CLI_API_URI}" > /dev/null; then
 
 		prn_err "Failed removed K2HR3 Resource \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}/slave\" for K2HDKC cluster."
 		return 1
@@ -2753,7 +2833,9 @@ delete_k2hdkc_k2hr3_data()
 		K2HR3CLI_OPT_CURLBODY="${K2HR3CLI_OPT_CURLBODY}"					\
 		K2HR3CLI_SCOPED_TOKEN_VERIFIED="${K2HR3CLI_SCOPED_TOKEN_VERIFIED}"	\
 		K2HR3CLI_OPT_INTERACTIVE=0											\
-		"${K2HR3CLIBIN}" resource delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" --apiuri "${K2HR3CLI_API_URI}" --unscopedtoken "${K2HR3CLI_UNSCOPED_TOKEN}" --scopedtoken "${K2HR3CLI_SCOPED_TOKEN}" > /dev/null; then
+		K2HR3CLI_UNSCOPED_TOKEN="${K2HR3CLI_UNSCOPED_TOKEN}"				\
+		K2HR3CLI_SCOPED_TOKEN="${K2HR3CLI_SCOPED_TOKEN}"					\
+		"${K2HR3CLIBIN}" resource delete "${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}" --apiuri "${K2HR3CLI_API_URI}" > /dev/null; then
 
 		prn_err "Failed removed K2HR3 Resource \"${K2HR3CLI_DBAAS_K8S_CLUSTER_NAME}\" for K2HDKC cluster."
 		return 1
