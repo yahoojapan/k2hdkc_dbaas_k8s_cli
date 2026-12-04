@@ -1315,6 +1315,10 @@ load_dbaas_k8s_k2hdkc_cluster_configuration()
 	#
 	# Check cluster directory and configuration file, if not existed, create those.
 	#
+	if [ -L "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}" ] || { [ -e "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}" ] && [ ! -d "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}" ]; }; then
+		prn_err "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH} is not directory."
+		return 1
+	fi
 	if [ ! -d "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}" ]; then
 		prn_info "Not found the K2HDKC cluster configuration directory(${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}), thus create it."
 
@@ -1327,6 +1331,10 @@ load_dbaas_k8s_k2hdkc_cluster_configuration()
 			return 1
 		fi
 		prn_dbg "(load_dbaas_k8s_k2hdkc_cluster_configuration) The K2HDKC cluster ${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH} is not existed, and created it."
+	fi
+	if ! chmod 0700 "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH}"; then
+		prn_err "Failed to set permission 0700 to the K2HDKC cluster ${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_DIRPATH} directory."
+		return 1
 	fi
 
 	if [ ! -f "${K2HR3CLI_DBAAS_K8S_K2HDKC_CLUSTER_CONFIG_FILE}" ]; then
@@ -1614,7 +1622,12 @@ if [ ! -f "${_DBAAS_K8S_GLOBAL_CONFIG_FILEPATH}" ]; then
 	prn_err "${_DBAAS_K8S_GLOBAL_CONFIG_FILEPATH} file is not existed."
 	exit 1
 fi
-. "${_DBAAS_K8S_GLOBAL_CONFIG_FILEPATH}"
+if ! is_safe_config_file "${_DBAAS_K8S_GLOBAL_CONFIG_FILEPATH}"; then
+	prn_warn "${_DBAAS_K8S_GLOBAL_CONFIG_FILEPATH} configuration file has back quote for shell executable charactor, then skip it loading."
+else
+	prn_dbg "Loaded ${_DBAAS_K8S_GLOBAL_CONFIG_FILEPATH} configuration file."
+	. "${_DBAAS_K8S_GLOBAL_CONFIG_FILEPATH}"
+fi
 
 #
 # Local variables:
