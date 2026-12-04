@@ -1,3 +1,10 @@
+k2hdkc-dbaas-k8s-cli (1.0.16) unstable; urgency=low
+
+  * Strengthened variable checks and fixed bugs - #46
+  * Changed support OSes and fixed files - #45
+
+ -- Takeshi Nakatani <ggtakec@gmail.com>  Fri, 04 Dec 2026 17:07:48 +0900
+
 k2hdkc-dbaas-k8s-cli (1.0.15) unstable; urgency=low
 
   * Supports Alpine 3.24, manual trigger for GHA - #43
